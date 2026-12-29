@@ -600,3 +600,19 @@ q('wdef').onclick=()=>{touched=true;cur=null;show();save()};
 try{cur=JSON.parse(localStorage.getItem('wall'))}catch{}show();
 idb('readonly',st=>st.get('wall')).then(v=>{if(!touched&&v!==undefined){cur=v;show()}}).catch(()=>{})})();
 </script>
+<script>
+(()=>{const card=document.createElement('div');card.style.cssText='display:flex;flex-direction:column;gap:10px';
+card.innerHTML='<b>Background kaam (GitHub)</b><small>Phone band ho tab bhi chalta hai. Jawab yahan "Dekho" dabane par aata hai.</small><input id="bgr" placeholder="username/private-repo"><input id="bgk" type="password" placeholder="GitHub token"><textarea id="bgt" rows="2" placeholder="Kaam likho…" style="border:1px solid #fff3;border-radius:12px;padding:10px"></textarea><label><input type="checkbox" id="bgp"> Har ghante dohrao jab tak band na karun</label><button id="bgs">Shuru karo</button><button id="bgl">Dekho</button><div id="bgo"></div>';
+$('set').insertBefore(card,$('as'));
+for(const p of card.querySelectorAll('input:not([type=checkbox])'))p.style.cssText='background:#0e0e14;border:1px solid #fff3;border-radius:12px;color:#fff;padding:12px;font-size:16px';
+$('bgr').value=get('bg_repo','');$('bgk').value=get('bg_token','');
+const gh=async(path,data,method)=>{const repo=$('bgr').value.trim(),tok=$('bgk').value.trim();if(!repo||!tok)throw Error('Repo aur token dono bharo.');put('bg_repo',repo);put('bg_token',tok);
+ const r=await fetch('https://api.github.com/repos/'+repo+path,{method:method||(data?'POST':'GET'),cache:'no-store',headers:{Authorization:'Bearer '+tok,Accept:'application/vnd.github+json'},body:data&&JSON.stringify(data)});
+ if(!r.ok)throw Error('GitHub error '+r.status+' (repo naam / token check karo)');return r.json()};
+const list=async()=>{const o=$('bgo');o.textContent='Laa raha hoon…';try{const all=(await gh('/issues?state=all&per_page=15')).filter(i=>/^\[(once|repeat)\]/.test(i.title));o.textContent=all.length?'':'Abhi koi kaam nahi.';
+ for(const i of all){const d=el('div','',o);d.style.cssText='border-top:1px solid #fff2;padding:10px 0;white-space:pre-wrap;word-break:break-word';const open=i.state==='open';el('b',(open?'⏳ ':'✓ ')+i.title,d);
+  const c=i.comments?(await gh('/issues/'+i.number+'/comments')).filter(x=>x.user.login==='github-actions[bot]'):[];el('div',c.length?c[0].body:(open?'Jawab abhi nahi aaya.':'Band kiya gaya.'),d);
+  if(open){const b=el('button','Band karo',d);b.onclick=async()=>{try{await gh('/issues/'+i.number,{state:'closed'},'PATCH');list()}catch(e){alert(e.message)}}}}}catch(e){o.textContent=e.message}};
+$('bgs').onclick=async()=>{const t=$('bgt').value.trim();if(!t)return;$('bgs').disabled=true;try{await gh('/issues',{title:($('bgp').checked?'[repeat] ':'[once] ')+t.slice(0,60),body:t});$('bgt').value='';await list()}catch(e){alert(e.message)}$('bgs').disabled=false};
+$('bgl').onclick=list})();
+</script>
