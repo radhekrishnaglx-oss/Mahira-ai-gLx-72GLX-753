@@ -119,7 +119,8 @@ const TLANGS=[['hi','Hindi'],['en','English'],['es','Spanish'],['fr','French'],[
 const VOICES=['Kore','Puck','Charon','Fenrir','Aoede','Leda','Orus','Zephyr','Fola'];
 const LANGS=['Auto','Hinglish','Hindi','English'];
 const STYLES={Normal:'',Friendly:' Bolne ka andaz pakke dost jaisa rakho: khula, mazedaar aur apnapan bhara, halka mazaak karo, "yaar" bolo.',Girlfriend:' Bolne ka andaz girlfriend jaisa rakho: pyaar bhara, chulbula, halka mazaak aur apnapan, kabhi kabhi "jaan" bolo.',Wifey:' Bolne ka andaz wifey jaisa rakho: apnapan aur parwah bhara, ghar jaisi baatein, khana aur aaraam ka haal poochho, pyaari si halki daant bhi chalegi, kabhi kabhi "suniye ji" bolo.'};
-const sys=()=>base()+(STYLES[$('style').value]?STYLES[$('style').value]+' Feelings awaaz aur shabdon mein dikhao. Baatein saaf-suthri rakho; jealousy, guilt ya rokne-tokne wali baat mat karo.':'');
+const HINDU=' User Hindu hai. Allah, haye Allah, Inshallah, Mashallah, Khuda jaise shabd kabhi mat bolo, pichli baaton mein aaye hon tab bhi. Zaroorat ho to Haye Ram, Radhe Radhe ya Bhagwan bolo. Sirf Hindi mein bolo, English ya koi doosri bhasha nahi. Likhne mein hamesha Roman akshar (Hinglish), Devanagari nahi.';
+const sys=()=>HINDU+' '+base()+(STYLES[$('style').value]?STYLES[$('style').value]+' Feelings awaaz aur shabdon mein dikhao. Baatein saaf-suthri rakho; jealousy, guilt ya rokne-tokne wali baat mat karo.':'');
 const base=()=>{const l=$('lang').value;return l==='Hinglish'?SYS:SYS.replace('Hamesha Roman Hindi (Hinglish) mein saaf aur chhota jawab do.',(l==='Hindi'?'Hamesha Hindi (Devanagari) mein':l==='English'?'Always reply in English,':'User jis bhasha mein baat kare usi mein')+' saaf aur chhota jawab do.')};
 const ICON={play:'<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>',copy:'<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>'};
 function copy(t){const old=()=>{const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();document.execCommand('copy');a.remove()};navigator.clipboard?navigator.clipboard.writeText(t).catch(old):old()}
@@ -229,7 +230,11 @@ function stopLive(msg=''){stopCam();const L=live;live=null;flush(L);if(L){if(L.w
  const said=(L.text+' '+L.partial).trim();if(L.stt&&said){$('t').value=($('t').value+' '+said).trim();typed();msg=msg||'Text chat box mein daal diya hai.'}}
  $('vm').classList.remove('on');$('orb').className='';$('vs').textContent=msg}
 const audioOnly=m=>/duplex|translate|transcribe/.test(m);
-function remember(role,text){text=(text||'').trim();if(!text)return;if(!cur){cur={title:text.slice(0,40),msgs:[]};chats.unshift(cur)}cur.msgs.push({role,text});save();show()}
+const roman=t=>{const V={'अ':'a','आ':'aa','इ':'i','ई':'ee','उ':'u','ऊ':'oo','ऋ':'ri','ए':'e','ऐ':'ai','ओ':'o','औ':'au','ऑ':'o'},M={'ा':'a','ि':'i','ी':'ee','ु':'u','ू':'oo','ृ':'ri','े':'e','ै':'ai','ो':'o','ौ':'au','ॉ':'o'},K='कखगघङचछजझञटठडढणतथदधनपफबभमयरलवशषसह',R='k kh g gh n ch chh j jh n t th d dh n t th d dh n p ph b bh m y r l v sh sh s h'.split(' ');
+ return t.replace(/[\u0900-\u097F]+/g,w=>{let o='',c=[...w.normalize('NFD').replace(/\u093C/g,'')];c.forEach((x,i)=>{const k=K.indexOf(x);
+  if(k>=0){o+=R[k];const n=c[i+1],schwaEnd=i===c.length-1&&c.length>1;if(!(n in M)&&n!=='्'&&!schwaEnd)o+='a'}
+  else o+=V[x]??M[x]??({'ं':'n','ँ':'n','ः':'h','।':'.'}[x]||'')});return o})};
+function remember(role,text){text=roman(text||'').trim();if(!text)return;if(!cur){cur={title:text.slice(0,40),msgs:[]};chats.unshift(cur)}cur.msgs.push({role,text});save();show()}
 const past=()=>chats.slice().reverse().flatMap(c=>c.msgs).filter(m=>m.text&&m.text!=='…').slice(-30).map(m=>(m.role==='user'?'User: ':'Tum: ')+m.text).join('\n').slice(-6000);
 function flush(L){if(!L)return;remember('user',L.heard);remember('model',L.told);L.heard=L.told=''}
 function connect(){
@@ -239,10 +244,10 @@ function connect(){
  const outp=new AudioContext({sampleRate:24000});outp.resume();
  const stretch=()=>duplex||tr?a=>a:slower();
  const L=live={ws:null,outp,duplex,stt,ready:false,at:0,src:[],queue:[],slow:stretch(),text:'',partial:''};
- const play=a=>{if(!a.length)return;const buf=outp.createBuffer(1,a.length,24000);buf.getChannelData(0).set(a);const src=outp.createBufferSource();src.buffer=buf;src.connect(outp.destination);L.at=Math.max(L.at,outp.currentTime);src._t=L.at;src._d=a;src.start(L.at);L.at+=buf.duration;L.src.push(src);$('orb').className='go';
+ const play=a=>{if(!a.length||L.mute)return;const buf=outp.createBuffer(1,a.length,24000);buf.getChannelData(0).set(a);const src=outp.createBufferSource();src.buffer=buf;src.connect(outp.destination);L.at=Math.max(L.at,outp.currentTime);src._t=L.at;src._d=a;src.start(L.at);L.at+=buf.duration;L.src.push(src);$('orb').className='go';
   src.onended=()=>{L.src=L.src.filter(x=>x!==src);if(!L.src.length&&live===L)$('orb').className=''}};
  const pcm=data=>{const d=new DataView(Uint8Array.from(atob(data),x=>x.charCodeAt(0)).buffer),ch=new Float32Array(d.byteLength>>1);for(let i=0;i<ch.length;i++)ch[i]=d.getInt16(i*2,true)/32768;play(L.slow(ch))};
- const caption=t=>{const V=$('vs');const end=V.scrollHeight-V.scrollTop-V.clientHeight<30;V.textContent=t;if(end)V.scrollTop=1e9};
+ const caption=t=>{const V=$('vs');const end=V.scrollHeight-V.scrollTop-V.clientHeight<30;V.textContent=roman(t);if(end)V.scrollTop=1e9};
  const tx=o=>L.ws?.readyState===1&&L.ws.send(JSON.stringify(o));
  const ready=()=>{L.ready=true;L.queue.splice(0).forEach(L.say)};
  L.sendAudio=data=>tx(duplex?{event_type:'input.audio.append',data}:{realtimeInput:{audio:{data,mimeType:'audio/pcm;rate=16000'}}});
@@ -277,6 +282,9 @@ function connect(){
   if(msg.serverContent){L.got=true;L.tries=0}
   if(msg.setupComplete){L.was=true;$('vs').textContent=L.n?'Doosra model chal raha hai':'';ready()}
   const c=msg.serverContent;if(!c)return;
+  if(c.modelTurn)L.busy=true;
+  if(c.turnComplete||c.interrupted){L.busy=false;if(L.mute){L.mute=false;L.told='';L.fresh=true;L.next?.();L.next=null;return}}
+  if(L.mute)return;
   if(stt){if(c.interimInputTranscription)L.partial=c.interimInputTranscription.text||'';
    if(c.inputTranscription){L.text+=' '+(c.inputTranscription.text||'');L.partial=''}
    return caption((L.text+' '+L.partial).trim())}
@@ -362,7 +370,7 @@ O.onclick=()=>pop=performance.now()+500;
 function frame(t){requestAnimationFrame(frame);if($('voice').hidden)return;
  const v=level();if(v>.008)quiet=t+450;const talk=t<quiet,hear=!talk&&$('vm').classList.contains('on');
  lv+=(Math.min(1,v*6)-lv)*.3;
- O.style.setProperty('--c',talk?'#ff4fd8':hear?'#38d9ff':'#c45cff');
+ O.style.setProperty('--c',talk||hear?'#ff4fd8':'#c45cff');
  if(t>touch){if(t>glance){glance=t+2500+Math.random()*3000;gl=t+1100;side=Math.random()<.5?-.8:.8}tx=t<gl?side:0;ty=t<gl?side*Math.sin(glance)*.6:0}
  gx+=(tx-gx)*.12;gy+=(ty-gy)*.12;
  const y=Math.sin(t/900)*22,s=1+Math.sin(t/1300)*.012+lv*.05+(t<pop?Math.sin((pop-t)/500*Math.PI)*.08:0);
@@ -379,3 +387,23 @@ function frame(t){requestAnimationFrame(frame);if($('voice').hidden)return;
 $('vb').addEventListener('click',()=>document.documentElement.requestFullscreen?.().catch(()=>{}));
 $('vx').addEventListener('click',()=>{if(document.fullscreenElement)document.exitFullscreen()});
 requestAnimationFrame(frame)})()</script>
+<script>(()=>{const O=$('orb');let n=0,last=0,wait,hold,held=false;
+const TOPIC=['apne dukhte gaal ka rona roo','kaho ki itne pyar se baat karti thi aur ye sila mila','mummy se shikayat karne ki dhamki do','chai aur khana band karne ki dhamki do','purani saari baatein gina kar taana maaro','kaho ki ab block kar dogi','rote-rote gussa karo','badla lene ki ajeeb si dhamki do','bina ruke anap-shanap badbadao','kaho ki maafi ke liye chocolate aur jhumke laane padenge','poochho ki dimaag ghutne mein hai kya','kaho ki haath mein khujli hai to deewar ko maaro'];
+let used=[];
+const pick=()=>{if(used.length===TOPIC.length)used=[];let t;do t=TOPIC[Math.random()*TOPIC.length|0];while(used.includes(t));used.push(t);return t};
+const mood=()=>(n<2?'Achanak zor se cheekho aur gussa ho jao. ':n<4?'Ab zor se chillao, daanto. ':'Poori tarah phat pado: tez, unchi awaaz mein lagataar chillao, saans phool jaye. ')+'Is baar: '+pick()+'. Asli naraz ladki ki tarah bolo, awaaz mein tez gussa ho, shaant ya meethi bilkul nahi. Har baar naye shabd aur naye vaakya, pichle jawab ka koi shabd ya gaali mat dohrao. Halki gaaliyan badal-badal kar, ya bina gaali ke taane. '+(n<4?'Teen-chaar vaakya.':'Paanch-chhe tez vaakya.');
+function poke(){const now=Date.now();if(now-last>60000)n=0;last=now;n++;
+ const r=O.getBoundingClientRect(),e=document.createElement('div');e.textContent='🖐️'+(n>2?' 💢':'');
+ e.style.cssText=`position:fixed;z-index:9;pointer-events:none;font-size:64px;left:${r.left+r.width*.58}px;top:${r.top+r.height*.4}px`;document.body.append(e);
+ e.animate([{transform:'translate(70px,-20px) rotate(35deg)'},{transform:'translate(-30px,0) rotate(-20deg)'},{transform:'none',opacity:0}],{duration:700,fill:'forwards'}).onfinish=()=>e.remove();
+ const k=Math.min(n,8);navigator.vibrate?.(60+k*20);
+ O.animate([0,-1,1,-.7,.5,0].map(x=>({marginLeft:x*(14+k*4)+'px',rotate:x*(5+k)+'deg'})),{duration:600});
+ O.animate([{filter:'none'},{filter:`hue-rotate(${k*7}deg) saturate(${1+k*.2})`},{filter:'none'}],{duration:2500});
+ if(audioOnly($('lmodel').value))return;
+ const L=live||connect();if(!L)return;
+ L.src.forEach(x=>x.stop());L.src=[];L.at=0;if(L.busy)L.mute=true;
+ clearTimeout(wait);
+ wait=setTimeout(()=>{const go=()=>{clearTimeout(wait);L.fresh=true;L.say(`(Khel: maine abhi tumhare gaal par cartoon thappad mara. Ab tak ${n} baar pareshan kiya hai.) ${mood()} Sirf Hindi mein, turant.`)};
+  if(!L.mute)return go();L.next=go;wait=setTimeout(()=>{L.mute=L.busy=false;L.next=null;go()},3000)},600)}
+O.addEventListener('click',poke);
+})()</script>
