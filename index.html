@@ -154,7 +154,7 @@ async function tavily(query){
  const j=await r.json();
  return 'Aaj: '+new Date().toDateString()+'\n'+(j.answer||'')+'\n'+(j.results||[]).map(x=>x.title+': '+(x.content||'').slice(0,500)+' ('+x.url+')').join('\n')}
 async function call(body){
- if(!key())throw Error('Menu → API Keys me Gemini API key save karo.');
+ if(!key())throw Error('Menu → ⚙ me Gemini API key save karo.');
  const r=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key()},body:JSON.stringify({store:false,...body})});
  if(!r.ok){const j=await r.json().catch(()=>({}));const e=Error(j.error?.message||'Error '+r.status);e.status=r.status;throw e}
  return r}
@@ -171,8 +171,22 @@ async function chat(body,onText){
    if(j.event_type==='step.delta'&&j.delta?.type==='text')onText(j.delta.text)}
   if(done)break}
  return used}
+// --- App control (Pilot ke bina) ---
+const APPS=[['WhatsApp','whats ?app|व्हाट्स ?ऐ?एप','whatsapp://send'],['YouTube','you ?tube|यूट्यूब','https://www.youtube.com/'],['Instagram','insta(gram)?|इंस्टाग्राम','https://www.instagram.com/'],['Facebook','facebook|फेसबुक','https://www.facebook.com/'],['Telegram','telegram|टेलीग्राम','tg://resolve'],['Gmail','g ?mail|जीमेल','https://mail.google.com/'],['Maps','(google )?maps?|मैप','https://maps.google.com/'],['Chrome','chrome|google|गूगल','https://www.google.com/'],['Spotify','spotify','https://open.spotify.com/'],['Play Store','play ?store','https://play.google.com/store']];
+const VERB='(open( karo?| kar do| kar)?|kholo|khol do|khol|chalu karo|chalao|ओपन( करो| कर दो| कर)?|खोलो|खोल दो|खोल)';
+function findApp(name){return APPS.find(a=>new RegExp('^('+a[1]+')$','i').test(name.trim()))}
+function command(text){const t=text.trim().replace(/[.!?।]+$/,'').replace(/^(pari|परी)[ ,]+/i,'').replace(/ (please|na|ji)$/i,'');
+ const call=t.match(/^(?:call|phone) (\+?[\d ]{3,17})$/i)||t.match(/^(\+?[\d ]{3,17}) (?:ko )?(?:call|phone)( karo| lagao)?$/i);
+ if(call)return{name:'Call '+call[1],url:'tel:'+call[1].replace(/ /g,'')};
+ for(const a of APPS){const n='('+a[1]+')';if(new RegExp('^('+n+'( app)? '+VERB+'|open '+n+'( app)?)$','i').test(t))return{name:a[0],url:a[2]}}
+ return null}
+function launch(c){$('appbar')?.remove();const a=el('a','📲 '+c.name+' kholo',document.body);a.id='appbar';a.href=c.url;if(c.url.startsWith('http')){a.target='_blank';a.rel='noopener'}
+ a.style.cssText='position:fixed;left:16px;right:16px;bottom:110px;z-index:9999;padding:14px;border-radius:14px;background:#25d366;color:#000;font-weight:700;text-align:center;text-decoration:none';
+ a.onclick=()=>setTimeout(()=>a.remove(),300);setTimeout(()=>a.remove(),12000);a.click()}
 async function send(text){
- text=text.trim();if(busy||(!text&&!files.length))return;busy=true;
+ text=text.trim();if(busy||(!text&&!files.length))return;
+ const c=!files.length&&command(text);if(c){if(!cur){cur={title:text.slice(0,40),msgs:[]};chats.unshift(cur)}cur.msgs.push({role:'user',text},{role:'model',text:c.name+': khol rahi hoon. Na khule to neeche wala button dabao.'});$('t').value='';save();show();launch(c);return}
+ busy=true;
  if(!cur){cur={title:(text||files[0].name).slice(0,40),msgs:[]};chats.unshift(cur)}
  const hist=cur.msgs.slice(-16).map(m=>m.role+': '+m.text).join('\n'),fs=files,names=fs.map(f=>f.name).join(', ');files=[];$('t').value='';chips();
  cur.msgs.push({role:'user',text:text||'File: '+names,file:names||undefined});const a={role:'model',text:'…'},chatNow=cur;cur.msgs.push(a);show();
@@ -206,7 +220,7 @@ async function mic(btn,done){
   rec.onstop=async()=>{const mime=rec.mimeType.split(';')[0]||'audio/webm';rec=null;btn.classList.remove('on');st.getTracks().forEach(x=>x.stop());
    try{const c=await out({model:'gemini-3.5-transcribe',input:[{type:'audio',data:await b64(new Blob(parts)),mime_type:mime},{type:'text',text:'Transcribe exactly. Output only the transcript.'}]},'text');done(c.map(x=>x.text).join('').trim())}catch(e){alert(e.message)}};
   rec.start();btn.classList.add('on')}catch{alert('Microphone permission nahi mili.')}}
-function open(id){['menu','set','lib','voice','vset','pc','keys'].forEach(p=>$(p).hidden=p!==id)}
+function open(id){['menu','set','lib','voice'].forEach(p=>$(p).hidden=p!==id)}
 function menu(){const R=$('rec');R.textContent='';$('count').textContent=chats.length;if(!chats.length)el('p','Abhi koi chat save nahi hai. Nayi baat shuru karo.',R);chats.forEach((c,i)=>{const row=el('div','',R,'r');el('button',c.title,row).onclick=()=>{cur=c;show();open()};el('button','✕',row).onclick=()=>{chats.splice(i,1);if(cur===c){cur=null;show()}save();menu()}});open('menu')}
 function status(){$('ks').textContent=key()?key().slice(0,4)+'••••••'+key().slice(-4):'Not set'}
 $('shade').onclick=()=>open();document.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>open());
@@ -253,7 +267,7 @@ function remember(role,text){text=roman(text||'').trim();if(!text)return;if(!cur
 const past=()=>chats.slice().reverse().flatMap(c=>c.msgs).filter(m=>m.text&&m.text!=='…').slice(-30).map(m=>(m.role==='user'?'User: ':'Tum: ')+m.text).join('\n').slice(-6000);
 function flush(L){if(!L)return;remember('user',L.heard);remember('model',L.told);L.heard=L.told=''}
 function connect(){
- if(!key()){$('vs').textContent='Menu → API Keys me Gemini API key save karo.';return null}
+ if(!key()){$('vs').textContent='Menu → ⚙ me Gemini API key save karo.';return null}
  hush();$('vs').textContent='';
  const m=$('lmodel').value,duplex=m.includes('duplex'),tr=m.includes('translate'),stt=m.includes('transcribe');
  const outp=new AudioContext({sampleRate:24000});outp.resume();
@@ -291,14 +305,15 @@ function connect(){
  const setup={model:'models/'+m,generationConfig:{responseModalities:[stt?'TEXT':'AUDIO']},inputAudioTranscription:{}};
  if(tr){setup.generationConfig.translationConfig={targetLanguageCode:$('tlang').value,echoTargetLanguage:false};setup.outputAudioTranscription={}}
  else if(!stt){setup.generationConfig.speechConfig={voiceConfig:{prebuiltVoiceConfig:{voiceName:voice()}}};const old=past();setup.systemInstruction={parts:[{text:sys()+(old?' Pichli baatein yaad rakho:\n'+old:'')}]};setup.outputAudioTranscription={};if(search)setup.tools=tkey()?[{functionDeclarations:[{name:'web_search',description:'Taaza khabar, mausam, bhaav, score ya koi bhi live jaankari ke liye web search karo.',parameters:{type:'OBJECT',properties:{query:{type:'STRING'}},required:['query']}}]}]:[{googleSearch:{}}]}
- if(!tr&&!stt)addPhoneTool(setup);
+ if(!tr&&!stt)setup.tools=[...(setup.tools||[]),{functionDeclarations:[{name:'open_app',description:'Sirf jab user khud app kholne ko kahe tab phone ka app kholo.',parameters:{type:'OBJECT',properties:{app:{type:'STRING',enum:APPS.map(a=>a[0])}},required:['app']}}]}];
  const on=msg=>{
   if(msg.sessionResumptionUpdate?.resumable)L.handle=msg.sessionResumptionUpdate.newHandle;
   if(msg.goAway)L.renew=true;
   if(msg.serverContent){L.got=true;L.tries=0}
   if(msg.setupComplete){L.was=true;$('vs').textContent=L.n?'Doosra model chal raha hai':'';ready()}
   for(const f of msg.toolCall?.functionCalls||[]){const done=response=>tx({toolResponse:{functionResponses:[{id:f.id,name:f.name,response}]}});
-   (f.name==='phone_action'?phoneAction(f.args||{}):tavily(String(f.args?.query||''))).then(result=>done({result}),e=>done({error:e.message}))}
+   if(f.name==='open_app'){const a=findApp(String(f.args?.app||''))||APPS.find(x=>x[0]===f.args?.app);if(a)launch({name:a[0],url:a[2]});done(a?{result:'Kholne ki koshish ki; na khule to user screen ka button dabaye.'}:{error:'Ye app list me nahi hai'});continue}
+   tavily(String(f.args?.query||'')).then(result=>done({result}),e=>done({error:e.message}))}
   const c=msg.serverContent;if(!c)return;
   if(c.modelTurn)L.busy=true;
   if(c.turnComplete||c.interrupted){L.busy=false;if(L.mute){L.mute=false;L.told='';L.fresh=true;L.next?.();L.next=null;return}}
@@ -433,147 +448,3 @@ function poke(ev){if(!window.onOrb?.(ev))return;const now=Date.now();if(now-last
   if(!L.mute)return go();L.next=go;wait=setTimeout(()=>{L.mute=L.busy=false;L.next=null;go()},3000)},600)}
 O.addEventListener('click',poke);
 })()</script>
-<script>
-(()=>{
-const mk=(tag,cls,text,parent)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text)e.textContent=text;parent?.append(e);return e};
-const panel=(id,title)=>{const p=mk('div','p xp');p.id=id;p.hidden=true;$('set').after(p);mk('button','xb','‹ '+title,p).onclick=()=>open('menu');return p};
-const nav=(label,fn)=>{const b=mk('button','nav',label);$('menu').querySelector('hr').before(b);b.onclick=fn};
-const V=panel('vset','Voice'),P=panel('pc','Phone Control'),K=panel('keys','API Keys');
-
-// Voice: awaaz, uske neeche speed, phir live call model
-V.append($('voicen').parentNode,$('spd').parentNode);
-const old=$('lmodel').parentNode;old.hidden=true;V.append(old);
-mk('b','','🎙️ Gemini live voice model (call)',V);
-const list=mk('div','xl',null,V);
-const paint=()=>{list.textContent='';[...$('lmodel').options].forEach(o=>{const on=o.value===$('lmodel').value,b=mk('button',on?'xc on':'xc',(on?'✓  ':'')+o.text,list);
- b.onclick=()=>{$('lmodel').value=o.value;$('lmodel').onchange?.();stopLive();paint()}})};
-mk('button','xc','▶ Voice test',V).onclick=()=>{if(!key())return open('keys');speak('Namaste, main Pari hoon. Meri awaaz aisi hai.')};
-mk('button','w xc','📞 Live call shuru karo',V).onclick=()=>{open();$('vb').click()};
-nav('🎙️ Voice',()=>{paint();open('vset')});
-
-// API keys
-const link=$('tkm').nextElementSibling;
-K.append($('card'),$('tkey').parentNode,$('tsave'),$('trm'),$('tkm'),link);
-nav('🔑 API Keys',()=>{status();open('keys')});
-
-// Phone control
-const toast=mk('a','xt',null,document.body);toast.hidden=true;let timer,torchStream;
-const say=(t,url)=>{toast.textContent=t;url?toast.href=url:toast.removeAttribute('href');toast.hidden=false;clearTimeout(timer);timer=setTimeout(()=>toast.hidden=true,8000)};
-const go=(name,url)=>{say('👉 '+name+' kholne ke liye yahan dabayein',url);try{location.href=url}catch{}};
-async function torch(on){try{if(!on){torchStream?.getTracks().forEach(t=>t.stop());torchStream=null;return 'Torch band'}
- torchStream=torchStream||await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});await torchStream.getVideoTracks()[0].applyConstraints({advanced:[{torch:true}]});return 'Torch chalu'}
- catch{torchStream?.getTracks().forEach(t=>t.stop());torchStream=null;say('Torch is phone/browser me nahi chal paayi');return 'Torch nahi chali'}}
-const BASE=[['whatsapp','whatsapp://send'],['youtube','https://www.youtube.com/'],['instagram','https://www.instagram.com/'],['telegram','https://t.me/'],['chatgpt','https://chatgpt.com/'],['gemini','https://gemini.google.com/'],['maps','https://maps.google.com/'],['google','https://www.google.com/'],['facebook','https://www.facebook.com/'],['gmail','https://mail.google.com/'],['play store','market://search?q=apps'],['phone','tel:'],['message','sms:']];
-const load=k=>{try{return JSON.parse(get(k,'[]'))}catch{return[]}};
-const apps=()=>{const gone=load('hiddenApps');return[...BASE,...load('myApps')].filter(a=>!gone.includes(a[0]))};
-const SET={bluetooth:'BLUETOOTH_SETTINGS',wifi:'WIFI_SETTINGS',display:'DISPLAY_SETTINGS',sound:'SOUND_SETTINGS',location:'LOCATION_SOURCE_SETTINGS',airplane:'AIRPLANE_MODE_SETTINGS'};
-const setting=n=>go(n+' settings','intent:#Intent;action=android.settings.'+SET[n]+';end');
-const toLink=v=>{v=v.trim();if(/^(javascript|data):/i.test(v))return'';if(/^[a-z][a-z0-9+.-]*:/i.test(v))return v;
- if(/^(com|org|in|net|io)\.[\w.]+$/i.test(v))return'intent://#Intent;package='+v+';end';return v.includes('.')?'https://'+v:''};
-const cam=mk('input','',null,P);cam.type='file';cam.accept='image/*';cam.setAttribute('capture','environment');cam.hidden=true;
-const grid=mk('div','xg',null,P);
-[['🔦 Torch on',()=>torch(true)],['🌑 Torch off',()=>torch(false)],['📷 Camera',()=>cam.click()],['🔵 Bluetooth',()=>setting('bluetooth')],['📶 WiFi',()=>setting('wifi')],['🔆 Display',()=>setting('display')],['🔊 Sound',()=>setting('sound')],['📍 Location',()=>setting('location')],['✈️ Airplane',()=>setting('airplane')]].forEach(([t,f])=>mk('button','xc',t,grid).onclick=f);
-mk('b','','Apps kholo',P);const ag=mk('div','xg',null,P);let edit=false;
-const draw=()=>{ag.textContent='';apps().forEach(([n,u])=>mk('button','xc',(edit?'✕ ':'')+n,ag).onclick=()=>{if(!edit)return go(n,u);
- put('myApps',JSON.stringify(load('myApps').filter(a=>a[0]!==n)));if(BASE.some(a=>a[0]===n))put('hiddenApps',JSON.stringify([...load('hiddenApps'),n]));draw()})};
-const eb=mk('button','xc','🗑️ App hatao',P);eb.onclick=()=>{edit=!edit;eb.textContent=edit?'✓ Ho gaya':'🗑️ App hatao';draw()};
-const an=mk('input','xi',null,P),al=mk('input','xi',null,P);an.placeholder='App ka naam';al.placeholder='Link ya package name';
-mk('button','w xc','＋ App add karo',P).onclick=()=>{const n=an.value.trim().toLowerCase(),u=toLink(al.value);if(!n||!u)return say('Naam aur sahi link/package likho');
- put('hiddenApps',JSON.stringify(load('hiddenApps').filter(h=>h!==n)));if(!BASE.some(a=>a[0]===n))put('myApps',JSON.stringify([...load('myApps').filter(a=>a[0]!==n),[n,u]]));an.value=al.value='';draw()};
-nav('📱 Phone Control',()=>{draw();open('pc')});
-
-// Live call me bolkar phone control
-window.phoneAction=async a=>{const n=String(a.name||'').toLowerCase().trim();
- if(a.action==='torch_on')return torch(true);if(a.action==='torch_off')return torch(false);
- if(a.action==='settings'&&SET[n]){setting(n);return 'Screen par button aa gaya hai, user se dabane ko kaho'}
- const app=a.action==='open_app'&&apps().find(x=>x[0]===n);if(app){go(app[0],app[1]);return 'Screen par kholne ka button aa gaya hai'}
- return 'Ye app ya kaam list me nahi hai'};
-window.addPhoneTool=setup=>{const d={name:'phone_action',description:'User ke kehne par phone ka kaam: torch, app kholna ya settings. Apps: '+apps().map(a=>a[0]).join(', ')+'. Settings: '+Object.keys(SET).join(', '),parameters:{type:'OBJECT',properties:{action:{type:'STRING',enum:['torch_on','torch_off','open_app','settings']},name:{type:'STRING'}},required:['action']}};
- setup.tools=(setup.tools||[]).filter(t=>!t.functionDeclarations?.some(f=>f.name==='phone_action'));const f=setup.tools.find(t=>t.functionDeclarations);f?f.functionDeclarations.push(d):setup.tools.push({functionDeclarations:[d]})};
-})();
-</script>
-<style>.xp>*{flex:none}.xb{align-self:flex-start;border:0;background:none;color:#f4f1ee;font-size:19px;padding:8px 0}
-.xc{min-height:50px;border-radius:14px;border:1px solid #ffffff2e;background:#111;color:#f4f1ee;font-size:15px;padding:10px}
-.xc.w{background:#f4f1ee;color:#050507}.xc.on{border-color:#8b5cf6;background:#8b5cf624}.xl{display:flex;flex-direction:column;gap:8px}
-.xg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.xg .xc{overflow-wrap:anywhere}
-.xi{height:50px;border-radius:14px;border:1px solid #ffffff2e;background:#111;color:#f4f1ee;padding:0 14px;font-size:16px}
-.xt{position:fixed;top:64px;left:16px;right:16px;z-index:99;background:#1c1c22;color:#f4f1ee;border:1px solid #ffffff2e;border-radius:14px;padding:12px;text-align:center;text-decoration:none}</style>
-
-<script>
-(()=>{
-// PariNativeBridge: Android app window.PariAndroid.execute(id,json) deta hai, jawab PariBridge.done(id,{ok,data,error})
-const wait={};let seq=0,job=0,lastApp='';
-const has=()=>!!window.PariAndroid?.execute;
-window.PariBridge={available:has,done(id,r){const w=wait[id];if(!w)return;delete wait[id];if(typeof r==='string')try{r=JSON.parse(r)}catch{r={ok:false,error:r}}w(r||{ok:false})}};
-const call=(action,args={},ms=9000)=>new Promise(res=>{if(!has())return res({ok:false,error:'Android bridge nahi hai'});const id='p'+(++seq),t=setTimeout(()=>window.PariBridge.done(id,{ok:false,error:'Phone se jawab nahi aaya'}),ms);wait[id]=r=>{clearTimeout(t);res(r)};try{window.PariAndroid.execute(id,JSON.stringify({action,...args}))}catch(e){window.PariBridge.done(id,{ok:false,error:e.message})}});
-
-const tip=document.createElement('div');tip.className='xt';tip.hidden=true;document.body.append(tip);let tt;
-const status=(m,ms=4000)=>{tip.textContent=m;tip.hidden=false;clearTimeout(tt);tt=setTimeout(()=>tip.hidden=true,ms)};
-const confirmTap=label=>new Promise(res=>{const d=document.createElement('div');d.className='xt';d.style.top='130px';d.textContent='"'+label+'" dabana hai? ';const end=v=>{clearTimeout(t);d.remove();res(v)},t=setTimeout(()=>end(false),15000);[['Haan',true],['Nahi',false]].forEach(([n,v])=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>end(v);d.append(b)});document.body.append(d)});
-const RISKY=/send|bhej|pay|buy|order|delete|hata|remove|uninstall|post|share|call|transfer|confirm|submit|भेज|हटा/i;
-const APPS={youtube:'com.google.android.youtube',instagram:'com.instagram.android',whatsapp:'com.whatsapp',chrome:'com.android.chrome',spotify:'com.spotify.music'};
-const WEB={chrome:'https://www.google.com/',spotify:'https://open.spotify.com/'};
-const SEARCH={youtube:'https://www.youtube.com/results?search_query=',chrome:'https://www.google.com/search?q=',google:'https://www.google.com/search?q=',spotify:'https://open.spotify.com/search/'};
-
-// PariAutonomousExecutor: ek ke baad ek step, fail par ruk jata hai
-async function run(steps){const me=++job;
- for(const [a,args,msg,safe] of steps){if(me!==job)return 'Kaam cancel kar diya';status(msg,12000);
-  let r=await call(a,args);if(!r.ok&&safe&&me===job)r=await call(a,args);
-  if(!r.ok){const m=msg.replace('…','')+' nahi ho paya: '+(r.error||'wajah pata nahi');status(m);return m}}
- status('Task Completed');return 'Ho gaya'}
-
-function browser(c){
- const link=(u)=>{status('👉 Kholne ke liye yahan dabayein',8000);tip.onclick=()=>{location.href=u};try{location.href=u}catch{}return 'Link khola hai. Khula ya nahi, main browser se check nahi kar sakti'};
- if(c.action==='search'||c.action==='play'){const u=SEARCH[c.name||'google'];return u?link(u+encodeURIComponent(c.text))+(c.action==='play'?'. Video aapko khud chunna hoga':''):c.name+' mein search ke liye Android app chahiye'}
- if(c.action==='open_app'&&WEB[c.name])return link(WEB[c.name]);
- if(c.action==='scroll'){const L=document.getElementById('log'),d=c.direction;L.scrollBy({top:d==='up'?-300:d==='top'?-1e9:d==='bottom'?1e9:300,behavior:'smooth'});return 'Sirf Pari ki chat scroll hui. Doosri app ke liye Android app chahiye'}
- return null}
-
-async function act(c){
- c={...c,action:String(c.action||''),name:String(c.name||'').toLowerCase().trim()};
- if(c.action==='cancel'){job++;status('Cancel');return 'Kaam rok diya'}
- if(c.name)lastApp=c.name;else if(/search|play/.test(c.action))c.name=lastApp;
- if(!has()){const r=browser(c);if(r)return r;if(/torch|settings|open_app/.test(c.action))return old(c);return 'Ye kaam HTML se nahi ho sakta. Iske liye Android app aur Accessibility permission chahiye'}
- if(/torch|settings/.test(c.action))return old(c);
- const open=['open_app',{name:c.name,package:APPS[c.name]},(c.name||'App')+' khol rahi hoon…',true];
- if(c.action==='open_app')return run([open]);
- if(c.action==='search'||c.action==='play'){if(!c.text)return 'Kya search karun?';
-  const s=[...(c.name?[open]:[]),['click',{target:'search_field'},'Search dhoondh rahi hoon…',true],['enter_text',{text:c.text},'Likh rahi hoon…',true],['submit',{},'Search kar rahi hoon…'],['wait_for',{target:'results'},'Results ka wait…',true]];
-  if(c.action==='play')s.push(['click',{target:'result',index:1},'Video chala rahi hoon…'],['wait_for',{target:'playing'},'Playback check…',true]);
-  return run(s)}
- if(c.action==='click'||c.action==='long_press'){const q=c.text||'';
-  // index se click: pehle screen ka label pooch kar risk check
-  const f=await call('find',{text:q,index:c.index});if(!f.ok)return 'Screen par nahi mila: '+(f.error||q);
-  const label=f.data?.label||q;if((RISKY.test(label+' '+q)||!label)&&!await confirmTap(label||'ye button'))return 'Cancel kar diya';
-  return run([[c.action,{id:f.data?.id,text:q,index:c.index},'Click kar rahi hoon…']])}
- if(c.action==='enter_text')return run([['enter_text',{text:c.text},'Likh rahi hoon…',true]]);
- if(['back','home','recents','previous_app','scroll','scroll_to'].includes(c.action))return run([[c.action,{direction:c.direction,amount:c.amount,text:c.text},'Kar rahi hoon…']]);
- return 'Ye command samajh nahi aayi'}
-
-// PariAppCommandEngine: typed Hinglish/Hindi/English → JSON
-const NAMES=[['youtube',/you ?tube|यूट्यूब/],['instagram',/insta(gram)?|इंस्टा\S*/],['whatsapp',/whats ?app|व्हाट्सएप|वॉट्सऐप/],['chrome',/chrome|क्रोम/],['spotify',/spotify/],['google',/google|गूगल/]];
-function parse(raw){
- let t=raw.toLowerCase().replace(/^\s*(hey |ok )?(pari|परी)[\s,]*/,'').replace(/[.?!।]+$/,'').trim();if(!t||t.length>90)return null;
- if(/^(ruk ?jao|cancel( karo)?|stop)$/.test(t))return{action:'cancel'};
- if(/^(go back|back (jao|karo)|peeche jao|पीछे जाओ)$/.test(t))return{action:'back'};
- if(/^(go home|home (jao|screen)( par jao)?|app band karo|close app)$/.test(t))return{action:'home'};
- if(/^(open )?recents?( apps?)?( kholo| dikhao)?$/.test(t))return{action:'recents'};
- if(/previous app|pichli app/.test(t))return{action:'previous_app'};
- if(/scroll|neeche (karo|jao)|upar (jao|karo)|नीचे करो|ऊपर जाओ/.test(t))return{action:'scroll',direction:/left|baaye/.test(t)?'left':/right|daaye/.test(t)?'right':/sabse (upar)|top/.test(t)?'top':/sabse neeche|bottom/.test(t)?'bottom':/up|upar|ऊपर/.test(t)?'up':'down',amount:/bahut|zyada/.test(t)?3:/thoda|थोड़ा/.test(t)?.5:1};
- if(/click|tap karo|dabao/.test(t)){const i=/pehl|first/.test(t)?1:/dusr|doosr|second/.test(t)?2:/aakhri|last/.test(t)?-1:0,q=t.replace(/\b(search results?|results?|mein|me|wale?|video|par|pe|click( karo)?|tap karo|dabao|button|first|last|second|pehle|dusre|doosre|aakhri|on|the)\b/g,' ').replace(/\s+/g,' ').trim();return i||q?{action:'click',index:i||undefined,text:q}:null}
- const hit=NAMES.find(n=>n[1].test(t)),name=hit?.[0];
- if(/search|chala ?do|chalao|play |bajao|सर्च|चलाओ/.test(t)){const play=/chala|play |bajao|चलाओ/.test(t);if(!name&&!lastApp)return null;
-  const q=(hit?t.replace(hit[1],' '):t).replace(/(^|\s)(ab|par|pe|mein|me|ka|kholo|aur|and|on|open|search|karo|kar do|chala ?do|chalao|play|bajao|पर|में|सर्च|करो|चलाओ)(?=\s|$)/g,' ').replace(/\s+/g,' ').trim();return q?{action:play?'play':'search',name,text:q}:null}
- if(name&&/kholo|khol do|open|launch|par jao|खोलो/.test(t))return{action:'open_app',name};
- return null}
-
-// Jodna: typed chat, live voice tool
-const old=window.phoneAction;window.phoneAction=act;
-window.PariCommands={parse,act};
-const oldSend=send;send=async text=>{const c=!files.length&&!busy&&parse(text||'');if(!c)return oldSend(text);$('t').value='';remember('user',text);const r=await act(c);remember('model',r);if($('auto').checked)speak(r)};
-const oldTool=window.addPhoneTool;window.addPhoneTool=setup=>{oldTool(setup);const d=setup.tools.flatMap(x=>x.functionDeclarations||[]).find(f=>f.name==='phone_action');
- d.description+='. App control bhi: open_app (koi bhi app), search aur play (name=app, text=query), click (text ya index, 1=pehla, -1=aakhri), long_press, enter_text, scroll (direction), scroll_to (text), back, home, recents, previous_app, cancel. Sirf tool ka result sach maano; fail ho to saaf batao. Beech ke har step par mat bolo.';
- const p=d.parameters.properties;p.action.enum.push('search','play','click','long_press','enter_text','scroll','scroll_to','back','home','recents','previous_app','cancel');
- Object.assign(p,{text:{type:'STRING'},index:{type:'INTEGER'},amount:{type:'NUMBER'},direction:{type:'STRING',enum:['up','down','left','right','top','bottom']}})};
-})();
-</script>
